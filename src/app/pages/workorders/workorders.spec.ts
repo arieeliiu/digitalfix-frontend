@@ -124,6 +124,7 @@ describe('Repuestos y permisos de órdenes', () => {
   ];
   const api = {
     listarServicios: vi.fn(() => of<ServicioCatalogo[]>([])),
+    listarTecnicos: vi.fn(() => of([{ id: 'tecnico-01', nombre: 'Técnica de prueba', email: 'tecnico@example.org' }])),
     listarOrdenes: vi.fn(() => of([orden])),
     listarRepuestos: vi.fn(() => of(catalogo)),
     consultarOrden: vi.fn(() => of(orden)),
@@ -136,6 +137,7 @@ describe('Repuestos y permisos de órdenes', () => {
   let oid: string;
   beforeEach(() => {
     vi.clearAllMocks(); rol = 'Admin'; oid = 'admin';
+    api.listarTecnicos.mockReturnValue(of([{ id: 'tecnico-01', nombre: 'Técnica de prueba', email: 'tecnico@example.org' }]));
     api.listarRepuestos.mockReturnValue(of(catalogo));
     api.consultarOrden.mockReturnValue(of(orden));
     api.actualizarOrden.mockReturnValue(of(orden));
@@ -314,17 +316,49 @@ describe('Repuestos y permisos de órdenes', () => {
     expect(api.listarRepuestos).toHaveBeenCalledTimes(1);
   });
 
-  it('exige correo del técnico y lo envía cuando se informa', async () => {
+  it('selecciona un técnico registrado y toma su correo sin permitir escribirlo', async () => {
     const { pagina, root } = await preparar();
-    expect((root.querySelector('#email-tecnico') as HTMLInputElement).required).toBe(true);
-    pagina['emailTecnico'] = '';
-    await pagina['cambiarEstado']();
-    expect(api.cambiarEstadoOrden).not.toHaveBeenCalled();
-    pagina['emailTecnico'] = 'tecnico@example.org';
+    const selector = root.querySelector('#tecnico') as HTMLSelectElement;
+    expect(selector.tagName).toBe('SELECT');
+    expect(selector.options[1].textContent).toContain('Técnica de prueba');
+    expect((root.querySelector('#email-tecnico') as HTMLInputElement).readOnly).toBe(true);
+    pagina['seleccionarTecnico']('tecnico-01');
+    expect(pagina['emailTecnico']).toBe('tecnico@example.org');
+    // El envío vuelve a tomar el correo del registro, incluso si el estado local fue modificado.
+    pagina['emailTecnico'] = 'otro@example.org';
     await pagina['cambiarEstado']();
     expect(api.cambiarEstadoOrden).toHaveBeenCalledWith(42, {
       status: 'ASIGNADA', tecnicoId: 'tecnico-01', emailTecnico: 'tecnico@example.org', repuestos: [],
     });
+  });
+
+  it('impide asignar identificadores que no están registrados', async () => {
+    const { pagina } = await preparar();
+    pagina['tecnicoId'] = 'inventado';
+    await pagina['cambiarEstado']();
+    expect(api.cambiarEstadoOrden).not.toHaveBeenCalled();
+    expect(pagina['error']()).toContain('técnico registrado');
+  });
+
+  it('permite reintentar una lista de técnicos fallida sin perder la orden', async () => {
+    api.listarTecnicos.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })));
+    const { pagina, fixture, root } = await preparar();
+    expect((root.querySelector('#tecnico') as HTMLSelectElement).disabled).toBe(true);
+    await pagina['cambiarEstado']();
+    expect(api.cambiarEstadoOrden).not.toHaveBeenCalled();
+    await pagina['cargarTecnicos'](); fixture.detectChanges();
+    await fixture.whenStable(); fixture.detectChanges();
+    expect(pagina['errorTecnicos']()).toBe('');
+    expect(pagina['seleccionada']()?.id).toBe(42);
+    expect((root.querySelector('#tecnico') as HTMLSelectElement).disabled).toBe(false);
+  });
+
+  it('no permite asignar cuando no hay técnicos activos', async () => {
+    api.listarTecnicos.mockReturnValue(of([]));
+    const { pagina, root } = await preparar();
+    expect(root.textContent).toContain('No hay técnicos activos registrados');
+    await pagina['cambiarEstado']();
+    expect(api.cambiarEstadoOrden).not.toHaveBeenCalled();
   });
 
   it('cada orden se resume con servicio, fecha y estado y se despliega al seleccionarla', async () => {

@@ -4,7 +4,7 @@ export const environment = {
   production: false,
 
   // Invoke URL de HTTP API, con stage si corresponde, sin /api al final.
-  apiGatewayUrl: 'https://9ijsvq2s6j.execute-api.us-east-1.amazonaws.com',
+  apiGatewayUrl: 'https://6yz0849c5c.execute-api.us-east-1.amazonaws.com',
 
   entra: {
     // Registro DigitalFix Frontend.

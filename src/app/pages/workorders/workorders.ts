@@ -3,7 +3,7 @@ import { CurrencyPipe, DatePipe } from '@angular/common';
 import { FormsModule, FormControl, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { ServicioApi, OrdenTrabajo, ServicioCatalogo, EstadoOrden, RepuestoCatalogo, RepuestoOrden } from '../../services/api.service';
+import { ServicioApi, OrdenTrabajo, ServicioCatalogo, EstadoOrden, RepuestoCatalogo, RepuestoOrden, TecnicoCatalogo } from '../../services/api.service';
 import { BotonIcono } from '../../shared/ui/boton-icono/boton-icono';
 import { EstadoOrdenBadge } from '../../shared/ui/estado-orden/estado-orden';
 import { OrdenDesplegable } from './orden-desplegable/orden-desplegable';
@@ -26,6 +26,9 @@ export class PaginaWorkOrders implements OnInit {
   @ViewChild('modalEliminacion') private modalEliminacion?: ElementRef<HTMLDialogElement>;
   protected readonly servicios = signal<ServicioCatalogo[]>([]);
   protected readonly repuestos = signal<RepuestoCatalogo[]>([]);
+  protected readonly tecnicos = signal<TecnicoCatalogo[]>([]);
+  protected readonly cargandoTecnicos = signal(false);
+  protected readonly errorTecnicos = signal('');
   protected readonly cargandoRepuestos = signal(false);
   protected readonly errorRepuestos = signal('');
   protected cantidades: Record<number, number | null> = {};
@@ -87,7 +90,21 @@ export class PaginaWorkOrders implements OnInit {
       this.servicios.set(servicios); this.ordenes.set(ordenes);
     } catch (error) { this.error.set(mensajeErrorApi(error)); }
     finally { this.cargando.set(false); }
-    if (this.puedeGestionarEstado()) await this.cargarRepuestos();
+    if (this.puedeGestionarEstado()) await Promise.all([this.cargarRepuestos(), this.cargarTecnicos()]);
+  }
+
+  protected async cargarTecnicos(): Promise<void> {
+    if (!this.puedeGestionarEstado() || this.cargandoTecnicos()) return;
+    this.cargandoTecnicos.set(true); this.errorTecnicos.set(''); this.tecnicos.set([]);
+    try { this.tecnicos.set(await firstValueFrom(this.api.listarTecnicos())); }
+    catch (error) { this.errorTecnicos.set(mensajeErrorApi(error)); }
+    finally { this.cargandoTecnicos.set(false); }
+  }
+
+  protected seleccionarTecnico(id: string): void {
+    const tecnico = this.tecnicos().find(t => t.id === id);
+    this.tecnicoId = tecnico?.id ?? '';
+    this.emailTecnico = tecnico?.email ?? '';
   }
 
   protected async cargarRepuestos(): Promise<void> {
@@ -456,11 +473,13 @@ export class PaginaWorkOrders implements OnInit {
     const orden = this.seleccionada();
     if (!orden || this.ocupado() || !this.puedeGestionarEstado() || !this.nuevoEstado
         || !this.estadosDisponibles().includes(this.nuevoEstado)) return;
-    if (this.nuevoEstado === 'ASIGNADA' && (!this.tecnicoId.trim() || this.tecnicoId.length > 100)) {
-      this.error.set('Ingresa el identificador del técnico para asignar la orden.');
+    if (this.nuevoEstado === 'ASIGNADA' && (this.cargandoTecnicos() || this.errorTecnicos()
+        || !this.tecnicos().some(t => t.id === this.tecnicoId.trim()))) {
+      this.error.set('Selecciona un técnico registrado para asignar la orden.');
       return;
     }
     const asignando = this.nuevoEstado === 'ASIGNADA';
+    if (asignando) this.emailTecnico = this.tecnicos().find(t => t.id === this.tecnicoId.trim())!.email;
     if (asignando && !this.correoValido(this.emailTecnico, true)) {
       this.error.set('Ingresa un correo del técnico válido de hasta 254 caracteres.'); return;
     }
