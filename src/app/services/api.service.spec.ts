@@ -37,6 +37,16 @@ describe('Conexión autenticada al Gateway', () => {
     environment.apiGatewayUrl = originalUrl;
   });
 
+  it('consulta los técnicos registrados enviando el token solo al Gateway', () => {
+    const tecnicos = [{ id: 'tecnico-01', nombre: 'Técnico demo', email: 'tecnico01@example.test' }];
+    const respuesta = vi.fn();
+    TestBed.inject(ServicioApi).listarTecnicos().subscribe(respuesta);
+    const request = http.expectOne(`${baseUrl}/api/catalog/technicians`);
+    expect(request.request.headers.get('Authorization')).toBe('Bearer token-de-prueba');
+    request.flush(tecnicos);
+    expect(respuesta).toHaveBeenCalledWith(tecnicos);
+  });
+
   it('consulta perfil conservando el stage y adjunta el access token', () => {
     TestBed.inject(ServicioApi).consultarPerfil().subscribe();
     const request = http.expectOne(`${baseUrl}/api/perfil`);

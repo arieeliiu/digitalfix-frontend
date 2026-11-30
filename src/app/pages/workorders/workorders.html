@@ -229,15 +229,25 @@
             @if (asignando()) {
               <fieldset [disabled]="ocupado()">
                 <div class="campo">
-                  <label for="tecnico">Identificador del técnico</label>
-                  <input id="tecnico" name="tecnico" [(ngModel)]="tecnicoId" required maxlength="100" />
+                  <label for="tecnico">Técnico</label>
+                  <select id="tecnico" name="tecnico" [ngModel]="tecnicoId" (ngModelChange)="seleccionarTecnico($event)" required
+                    [disabled]="cargandoTecnicos() || !!errorTecnicos() || tecnicos().length === 0" aria-describedby="ayuda-tecnicos">
+                    <option value="">Selecciona un técnico</option>
+                    @for (tecnico of tecnicos(); track tecnico.id) {
+                      <option [value]="tecnico.id">{{ tecnico.nombre }}</option>
+                    }
+                  </select>
+                  <div id="ayuda-tecnicos" aria-live="polite">
+                    @if (cargandoTecnicos()) { <p>Cargando técnicos…</p> }
+                    @else if (errorTecnicos()) {
+                      <p class="campo__error" role="alert">No se pudo cargar la lista de técnicos.</p>
+                      <button type="button" class="btn" (click)="cargarTecnicos()">Reintentar</button>
+                    } @else if (tecnicos().length === 0) { <p>No hay técnicos activos registrados.</p> }
+                  </div>
                 </div>
                 <div class="campo">
                   <label for="email-tecnico">Correo del técnico</label>
-                  <input id="email-tecnico" name="emailTecnico" type="email" email required maxlength="254" [(ngModel)]="emailTecnico" #correoAsignado="ngModel" />
-                  @if (correoAsignado.invalid && correoAsignado.dirty) {
-                    <p class="campo__error" role="alert">Ingresa un correo válido de hasta 254 caracteres.</p>
-                  }
+                  <input id="email-tecnico" name="emailTecnico" type="email" [value]="emailTecnico" readonly placeholder="Se completa al seleccionar un técnico" />
                 </div>
               </fieldset>
             } @else {
@@ -296,7 +306,7 @@
                 <button type="button" class="btn btn-cancelar" (click)="solicitarCancelacion(orden)" [disabled]="ocupado()">Cancelar orden</button>
               }
               @if (estadosDisponibles().length > 0) {
-              <button type="submit" class="btn btn-primario" [disabled]="ocupado() || formEstado.invalid || !nuevoEstado || (nuevoEstado === 'ASIGNADA' && !tecnicoId.trim())">{{ nuevoEstado === 'ASIGNADA' ? 'Asignar técnico' : 'Cambiar estado' }}</button>
+              <button type="submit" class="btn btn-primario" [disabled]="ocupado() || formEstado.invalid || !nuevoEstado || (nuevoEstado === 'ASIGNADA' && (!tecnicoId.trim() || cargandoTecnicos() || !!errorTecnicos() || tecnicos().length === 0))">{{ nuevoEstado === 'ASIGNADA' ? 'Asignar técnico' : 'Cambiar estado' }}</button>
               }
             </div>
           }

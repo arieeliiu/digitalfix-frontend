@@ -31,6 +31,12 @@ export interface ServicioCatalogo {
   tarifa: number;
 }
 
+export interface TecnicoCatalogo {
+  id: string;
+  nombre: string;
+  email: string;
+}
+
 export interface RepuestoCatalogo {
   id: number;
   nombre: string;
@@ -121,6 +127,7 @@ export class ServicioApi {
     );
   }
 
+  // Consulta el historial por HTTP a través del backend.
   consultarHistorial(id: number): Observable<EventoHistorial[]> {
     return defer(() => this.http.get<EventoHistorial[]>(`${this.baseUrl()}/api/workorders/${id}/history`));
   }
@@ -131,6 +138,10 @@ export class ServicioApi {
         `${this.baseUrl()}/api/catalog/services`
       )
     );
+  }
+
+  listarTecnicos(): Observable<TecnicoCatalogo[]> {
+    return defer(() => this.http.get<TecnicoCatalogo[]>(`${this.baseUrl()}/api/catalog/technicians`));
   }
 
   listarRepuestos(): Observable<RepuestoCatalogo[]> {
