@@ -52,4 +52,21 @@ describe('Historial de una orden', () => {
     await fixture.whenStable(); fixture.detectChanges();
     expect(root.querySelector('[role="alert"]')).toBeNull();
   });
+
+  it('muestra el cambio más reciente primero, también al actualizar', async () => {
+    const fixture = TestBed.createComponent(PaginaHistorial);
+    fixture.detectChanges();
+    const eventos = [
+      { eventId: 'antiguo', tipo: 'ORDEN_CREADA', fecha: '2026-11-23T15:00:00Z', actorId: 'cliente' },
+      { eventId: 'reciente', tipo: 'ORDEN_ESTADO_CAMBIADO', fecha: '2026-11-29T21:00:00Z', actorId: 'admin' },
+    ];
+    http.expectOne('http://localhost:8080/api/workorders/42/history').flush(eventos);
+    await fixture.whenStable(); fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    expect(root.querySelector('.timeline li h3')!.textContent).toContain('Cambio de estado');
+    root.querySelector('form')!.dispatchEvent(new Event('submit'));
+    http.expectOne('http://localhost:8080/api/workorders/42/history').flush(eventos);
+    await fixture.whenStable(); fixture.detectChanges();
+    expect(root.querySelector('.timeline li h3')!.textContent).toContain('Cambio de estado');
+  });
 });

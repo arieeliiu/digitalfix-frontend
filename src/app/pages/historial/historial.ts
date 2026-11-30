@@ -46,7 +46,8 @@ export class PaginaHistorial {
     // Audit es eventual: Actualizar vuelve a consultar, sin inventar eventos tras una edición.
     this.api.consultarHistorial(id).pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: eventos => {
-        this.eventos.set(eventos);
+        // Audit entrega los eventos del más antiguo al más reciente.
+        this.eventos.set([...eventos].reverse());
         this.consultada.set(id);
         this.cargando.set(false);
       },
